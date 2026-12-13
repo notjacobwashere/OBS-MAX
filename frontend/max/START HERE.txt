@@ -1,0 +1,186 @@
+OBS MAX    |    Windows x64    |    Beta 1
+Independent Windows edition based on OBS Studio 33.0.3
+
+OPEN YOUR OBS LIBRARY
+
+1. Extract the entire ZIP into its own writable folder. Open OBS MAX.exe.
+   Keep bin, core and data beside the launcher. Keep any previous build in
+   its own folder. You can switch back to it without moving any files.
+
+2. MAX uses the same saved profiles and scene collections as OBS Studio
+   on this Windows account. Look for the profile and collection counts
+   below New Preview. You can skip Import for files already saved in OBS.
+   For ordinary editing, close regular OBS before starting MAX.
+
+3. The first preview starts with the main editor’s profile and scene.
+   Click + New Preview. Pick an OBS profile such as ALL SCREEN. A collection
+   with the same name is suggested when one exists. You can pick any
+   other collection and scene. Click Create Preview.
+
+4. Use Profile, Collection and Scene on a card to change just that preview.
+   Use + New Preview again to open the same profile on another camera.
+   Widen the OBS MAX dock for side-by-side previews. To bring the dock
+   back, use Docks > OBS MAX.
+
+WHAT A PROFILE DOES
+
+Each preview reads the selected profile’s canvas size, output size and
+frame rate. A preview never starts a stream, recording or microphone.
+The main Profile and Scene Collection menus still control the OBS editor.
+The main editor sets the rendering speed. A faster virtual camera may
+repeat frames.
+
+Use the main Profile and Scene Collection menus, then pick a scene in
+Scenes. Edit its sources on the main canvas or in Sources. Your changes
+appear in every preview of the scene. Outside Studio Mode, changing
+scenes can also switch Program. Stop normal OBS outputs before switching
+editor profiles or collections. Your MAX cameras can stay on.
+
+To change video size, select the main profile and apply Settings > Video.
+Previews of that profile follow the new canvas and output. The default
+camera size is Use profile output. A fixed 720p or 1080p camera keeps
+that size. Some receiving apps lock the size when you connect. MAX fits
+new frames inside that size. Reselect the camera in that app if you want
+it to request the new dimensions.
+
+If you apply a profile change in regular OBS, allow a couple of seconds
+for MAX to read its saved settings. When both editors are open, MAX uses
+its own applied changes for this session. An updated video size saved in
+regular OBS takes precedence. Close regular OBS before launching MAX if
+you want to save profile edits from MAX to the original profile.
+
+Use ⋯ on a card for Preview settings, Use scene from editor, or Close
+preview. Closing a card leaves the OBS profile and scenes in place.
+MAX remembers open previews and their selections. Cameras start OFF.
+
+PROJECTORS
+
+Double-click the picture on a card to open a window. For a full display,
+right-click the picture or choose Projector > Fullscreen Projector and
+select a monitor. You can open several windows from the same preview.
+Each follows its own card even when the main editor changes. The camera
+can be off. Right-click a projector to change monitors, switch to a
+window, resize to the picture or keep it on top. Esc closes a projector.
+Closing the preview closes the projectors that belong to it.
+
+VIRTUAL CAMERAS AND DISCORD
+
+The first launch adds three cameras to your Windows account.
+
+   OBS MAX Camera 1
+   OBS MAX Camera 2
+   OBS MAX Camera 3
+
+1. Pick a number in the Camera dropdown on a preview. New previews take
+   the first free number. When all numbers are taken, you can still open
+   more previews and use projectors. Choose No camera to free a number.
+2. Click Start Camera on that preview. Check that it says Live.
+3. In Discord choose the same number under Camera in the call controls
+   or User Settings > Voice & Video. If you already have Discord open
+   and the list is stale, press Ctrl+R with Discord focused. This can
+   briefly reconnect voice. You may need this after changing the count.
+   Changing a scene, profile or preview assignment keeps the same names.
+
+To switch, choose another number in a preview’s Camera dropdown. The name
+beside a taken number tells you which preview has it. Selecting it swaps
+the assignments. For a live change, check which picture each live camera
+will show, then click Switch. Cancel leaves the feeds alone. Moving a live
+feed to an idle number stops the old output and starts the new one. If you
+pick a live camera, your chosen preview takes over its video. If both
+numbers were live, their pictures swap and both cameras keep running.
+
+Stop Camera shows that number and the MAX logo on standby. Live video
+has no overlay. Closing a preview stops its video and frees its number.
+Open the top ⋯ menu for
+Stop all MAX cameras. The regular OBS Virtual Camera in Controls still
+uses OBS’s own output settings.
+
+CAMERA SETTINGS
+
+Click the gear beside Import or choose ⋯ > OBS MAX Settings. Set Number
+of cameras from 0 to 32 and click Save. You can also open Camera settings
+from any camera dropdown. The table shows the previews assigned to each
+camera. Lowering the count removes the highest numbers first. Stop any
+affected live cameras before reducing the count. The previews stay open.
+Restore Defaults returns to three cameras and keeps them listed on exit.
+
+Keep cameras listed when OBS MAX closes is on by default. Video always
+stops on exit. Keep the app folder in place while the cameras are listed.
+Before removing MAX, stop all cameras, set Number of cameras to 0 and
+click Save. You can also turn off Keep cameras listed, save and close MAX
+normally to remove its devices until the next launch.
+
+If a camera is missing, choose ⋯ > Repair camera list. Refresh the receiving
+app after the repair. Only the first writable MAX window controls the
+cameras. These are per-user DirectShow devices. Other Windows accounts
+or apps that use different capture systems may show a different list.
+
+If you want a 16:9 feed from a wide layout, stop the camera. Open the
+preview’s ⋯ > Preview settings > Camera size and select 720p or 1080p.
+MAX fits the complete canvas and adds black bars where needed.
+
+FILES AND RECOVERY
+
+• The normal Windows folders are %APPDATA%\obs-studio\basic\profiles
+  and %APPDATA%\obs-studio\basic\scenes. MAX also follows custom
+  profile and scene locations configured in OBS Studio. Changes to
+  shared files can affect regular OBS. Keep a backup of your library.
+  MAX saves an initial .obsmax-original copy beside each existing basic.ini
+  and scene JSON before its first normal write to that file.
+
+• When regular OBS or a different copy of MAX is open, profile changes
+  may be temporary. MAX protects existing scene files by saving your
+  edits under config\obs-studio\scene-recovery inside the MAX folder.
+  A conflicting external scene edit also triggers this protection.
+  Look under ⋯ > Open saved recovery copies. To keep an edit, close
+  regular OBS, restart MAX and choose Import > Scene collections.
+  Select the recovery JSON. It becomes a separate, uniquely named
+  collection. Nothing is merged over a newer version automatically.
+
+• MAX reads saved files. Edits in a different program must be saved
+  before MAX can see them. The active editor keeps its open scene to
+  protect work in progress. For other collections, allow a few seconds
+  or use ⋯ > Refresh profiles and scenes.
+
+• Use Import > OBS profile folder (video settings) for an exported or
+  portable profile. Select the folder containing basic.ini. Only video
+  settings are copied. Use the main Profile menu for a full OBS import.
+  Import > Scene collections copies selected JSON files. To bring over
+  older local scenes, select files from its config\obs-studio\basic\scenes.
+  Media stays at its existing paths. Only open collections you trust.
+
+• MAX window settings and the preview layout are private to this folder.
+  The layout file is config\obs-studio\obs-max.json. For a separate
+  local library, launch OBS MAX.exe with --max-isolated in a separate
+  extracted copy. Avoid sharing used config folders or profile files.
+
+MOUSE AND KEYBOARD OVERLAYS
+
+If you already use InputUI in OBS Studio, MAX can open the same Mouse
+and Keyboard browser sources. Leave the plugin installed in its normal
+Windows location and enabled in both apps. Close OBS Studio before
+opening MAX so only one app serves the local overlay pages. You do not
+need to recreate the sources or copy a DLL. InputUI is a separate plugin
+and is not included in this ZIP.
+
+If a panel stays hidden, check the cursorMonitor setting in InputUI.
+With primary selected, keep the pointer on your main screen. Move the
+mouse for the mouse panel and press a displayed key for the keyboard
+panel. Each panel can hide independently when idle. If you installed the
+plugin while MAX was open, launch regular OBS once to enable it, exit
+OBS, then reopen MAX. Safe Mode and --max-isolated skip this integration.
+
+FOLDERS AND LIMITS
+
+Right-click a group in Sources and choose New subgroup. Drag items or
+use Move to group and Move out of group. Ctrl-click siblings to group
+them. Arrows collapse folders. The eye hides a branch without changing
+which children were hidden. Keep backups before editing nested groups
+in other versions of OBS, which can handle them differently.
+
+Third-party sources may require matching plugins or media. Some hardware
+cameras allow only one owner. Several previews can use substantial GPU
+memory. If needed, lower individual camera sizes or close unused previews.
+
+This unsigned, independently modified build is distributed separately
+from the OBS Project. See COPYING and AUTHORS for licenses and credits.
