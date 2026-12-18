@@ -188,7 +188,9 @@ class App:
                     if state["ownsCameras"] and state["pinned"]:
                         assert not self.send("settings", keep=False)["pinned"]
                 self.send("exit")
-                self.proc.wait(24)
+                # OBS may have finished its normal shutdown while Chromium
+                # and Windows are still releasing renderer/device resources.
+                self.proc.wait(60)
             except Exception:
                 if self.proc.poll() is None:
                     # Only the exact process started in this private test directory.

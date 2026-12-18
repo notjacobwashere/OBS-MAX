@@ -13,10 +13,12 @@ int main()
 	int n = 0;
 	for (const auto &[sw, sh] : sizes) {
 		const int input = sw * sh;
-		std::vector<uint8_t> src(input * 3 / 2, 63);
+		std::vector<uint8_t> src(input * 3 / 2);
+		for (int i = 0; i < input; ++i)
+			src[i] = uint8_t(16 + i % 220);
 		for (int i = input; i < int(src.size()); i += 2) {
-			src[i] = 102;
-			src[i+1] = 221;
+			src[i] = uint8_t(16 + i % 225);
+			src[i+1] = uint8_t(240 - i % 225);
 		}
 		for (const auto &[dw, dh] : sizes) {
 			for (auto fmt : {TARGET_FORMAT_NV12, TARGET_FORMAT_I420, TARGET_FORMAT_YUY2}) {
@@ -42,8 +44,13 @@ int main()
 						const int y1 = packed ? dst[i*2+2] : dst[i+1];
 						const int u = packed ? dst[i*2+1] : dst[plane+(fmt == TARGET_FORMAT_I420 ? j : j*2)];
 						const int v = packed ? dst[i*2+3] : dst[plane+(fmt == TARGET_FORMAT_I420 ? plane/4+j : j*2+1)];
-						if (y0 != (active ? 63 : 16) || y0 != y1 || u != (active ? 102 : 128) ||
-						    v != (active ? 221 : 128))
+						const int sx = active ? (x - l) * sw / w : 0;
+						const int sx1 = active ? (x + 1 - l) * sw / w : 0;
+						const int sy = active ? (y - t) * sh / h : 0;
+						const int chroma = input + ((y - t) / 2 * sh / h) * sw + (sx & ~1);
+						if (y0 != (active ? src[sy * sw + sx] : 16) ||
+						    y1 != (active ? src[sy * sw + sx1] : 16) ||
+						    u != (active ? src[chroma] : 128) || v != (active ? src[chroma + 1] : 128))
 							return 2;
 					}
 				}

@@ -1,4 +1,4 @@
-OBS MAX    |    Windows x64    |    Beta 1
+OBS MAX    |    Windows x64    |    Beta 2
 Independent Windows edition based on OBS Studio 33.0.3
 
 OPEN YOUR OBS LIBRARY
@@ -65,6 +65,16 @@ Closing the preview closes the projectors that belong to it.
 
 VIRTUAL CAMERAS AND DISCORD
 
+Media in MAX previews starts according to its source's normal playback
+settings, even when the editor is on a different scene or collection.
+Each camera uses its profile's frame rate. Frames can repeat if that
+rate exceeds the main OBS rendering speed.
+
+If a display capture includes OBS MAX's own preview, it can show a loop
+of smaller images. To exclude the main OBS window from screen capture,
+open Settings > General and enable Hide OBS windows from screen capture.
+This also affects other screenshot and screen-sharing applications.
+
 The first launch adds three cameras to your Windows account.
 
    OBS MAX Camera 1
@@ -94,6 +104,20 @@ has no overlay. Closing a preview stops its video and frees its number.
 Open the top ⋯ menu for
 Stop all MAX cameras. The regular OBS Virtual Camera in Controls still
 uses OBS’s own output settings.
+
+START WITH WINDOWS
+
+Click the gear beside Import. Check Start OBS MAX when I sign in to
+Windows and click Save. This setting is off by default and applies to
+your Windows account. OBS MAX opens with the saved preview layout and
+the cameras on standby. Uncheck the option and save before moving or
+removing this copy. To switch copies, turn startup off and save, then
+enable it from the copy you want Windows to open.
+
+For an intentional command-line launch with specific cameras active, use
+OBS MAX.exe --max-start-camera=1 --max-start-camera=2
+Only existing previews assigned to these numbers will start. The
+Windows sign-in option always opens with cameras on standby.
 
 CAMERA SETTINGS
 

@@ -511,7 +511,7 @@ static inline bool should_silence_monitored_source(obs_source_t *source, struct 
 {
 	obs_source_t *dup_src = audio->monitoring_duplicating_source;
 
-	if (!dup_src || !obs_source_active(dup_src))
+	if (!dup_src || !obs_source_program_active(dup_src))
 		return false;
 
 	bool fader_muted = close_float(audio->monitoring_duplicating_source->volume, 0.0f, 0.0001f);
@@ -576,7 +576,7 @@ bool audio_callback(void *param, uint64_t start_ts_in, uint64_t end_ts_in, uint6
 	pthread_mutex_lock(&obs->video.mixes_mutex);
 	for (size_t j = 0; j < obs->video.mixes.num; j++) {
 		struct obs_view *view = obs->video.mixes.array[j]->view;
-		if (!view)
+		if (!view || view->type == MAX_PREVIEW_VIEW)
 			continue;
 
 		pthread_mutex_lock(&view->channels_mutex);
@@ -586,7 +586,7 @@ bool audio_callback(void *param, uint64_t start_ts_in, uint64_t end_ts_in, uint6
 			obs_source_t *source = view->channels[i];
 			if (!source)
 				continue;
-			if (!obs_source_active(source))
+			if (!obs_source_program_active(source))
 				continue;
 			if (obs_source_removed(source))
 				continue;

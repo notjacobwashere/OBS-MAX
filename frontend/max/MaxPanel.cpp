@@ -56,7 +56,7 @@ Panel::Panel(Dock &owner, Preview initial)
 {
 	setObjectName("maxPanel");
 	setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-	view = obs_view_create();
+	view = obs_view_create_preview();
 	auto *layout = new QVBoxLayout(this);
 	layout->setContentsMargins(10, 8, 10, 10);
 	layout->setSpacing(6);
@@ -190,13 +190,13 @@ void Panel::draw(void *context, uint32_t width, uint32_t height)
 	const auto *panel = static_cast<Panel *>(context);
 	const auto size = panel->canvas.load();
 	if (size)
-		obs_view_render_fitted(panel->view, width, height, uint32_t(size >> 32), uint32_t(size));
+		obs_view_render_fitted_preview(panel->view, width, height, uint32_t(size >> 32), uint32_t(size));
 }
 
 void Panel::setPreviewWidth(int width)
 {
-	lastWidth = width;
-	const auto h = video.valid() ? double(width) * video.height / video.width : double(width) * 9 / 16;
+	lastWidth = std::max(1, width);
+	const auto h = video.valid() ? double(lastWidth) * video.height / video.width : double(lastWidth) * 9 / 16;
 	const int height = std::clamp(int(h), 72, 410);
 	if (preview->height() != height)
 		preview->setFixedHeight(height);
@@ -456,9 +456,12 @@ void Panel::updateState()
 	const bool active = live();
 	const bool stalled = active && idleSeconds >= 3;
 	const bool sending = active && camera()->frames() && !stalled && available;
-	status->setText(!active ? "Off" : !available ? "Missing" : stalled ? "Stalled" : sending ? "Live" : "Starting");
-	status->setStyleSheet(sending ? "color: #56e4b0; font-weight: 600;" :
-				      active ? "color: #ffc274;" : "color: #b6becc;");
+	const QString state = !active ? "Off" : !available ? "Missing" : stalled ? "Stalled" : sending ? "Live" : "Starting";
+	if (status->text() != state || status->styleSheet().isEmpty()) {
+		status->setText(state);
+		status->setStyleSheet(sending ? "color: #56e4b0; font-weight: 600;" :
+					      active ? "color: #ffc274;" : "color: #b6becc;");
+	}
 	cameraButton->setText(active ? "Stop Camera" : camera() ? "Start Camera" :
 			      dock.cameraCount ? "Choose Camera" : "Add Cameras");
 	cameraButton->setEnabled(active || (dock.ownsCameras && (available || !camera())));

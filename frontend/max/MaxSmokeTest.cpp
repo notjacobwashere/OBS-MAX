@@ -8,6 +8,7 @@
 #include <widgets/OBSProjector.hpp>
 #include <settings/OBSBasicSettings.hpp>
 #include <components/SourceTree.hpp>
+#include <models/SceneCollection.hpp>
 #include <QApplication>
 #include <QAbstractItemView>
 #include <QDialog>
@@ -310,6 +311,19 @@ class SmokeTest : public QObject {
 				value["cx"] = int(obs_source_get_width(src));
 				value["cy"] = int(obs_source_get_height(src));
 				value["source"] = QString::fromUtf8(obs_source_get_uuid(src));
+				QJsonArray media;
+				obs_source_enum_active_tree(src, [](obs_source_t *, obs_source_t *child, void *data) {
+					if (!(obs_source_get_output_flags(child) & OBS_SOURCE_CONTROLLABLE_MEDIA))
+						return;
+					auto &entries = *static_cast<QJsonArray *>(data);
+					entries.append(QJsonObject{
+						{"name", QString::fromUtf8(obs_source_get_name(child))},
+						{"playing", obs_source_media_get_state(child) == OBS_MEDIA_STATE_PLAYING},
+						{"time", qint64(obs_source_media_get_time(child))},
+						{"active", obs_source_active(child)},
+						{"program", obs_source_program_active(child)}});
+				}, &media);
+				value["media"] = media;
 			}
 			panels.append(value);
 		}
@@ -339,6 +353,8 @@ class SmokeTest : public QObject {
 		obs_video_info video{};
 		obs_get_video_info(&video);
 		const QJsonObject result{{"n", number}, {"shared", Storage::shared()}, {"recovery", Storage::usingRecovery()},
+					 {"renderFps", obs_get_active_fps()}, {"renderTimeNs", qint64(obs_get_average_frame_time_ns())},
+					 {"renderFrames", qint64(obs_get_total_frames())}, {"renderLag", qint64(obs_get_lagged_frames())},
 					 {"message", dock.message->text()}, {"videoLocked", obs_video_active_except_fitted_views()},
 					 {"editorW", int(video.base_width)}, {"editorH", int(video.base_height)},
 					 {"outW", int(video.output_width)}, {"outH", int(video.output_height)},

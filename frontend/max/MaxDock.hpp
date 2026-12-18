@@ -73,6 +73,7 @@ private:
 	QByteArray libraryStamp;
 	QByteArray pendingStamp;
 	int columns = 0;
+	bool layoutPending = false;
 
 	VideoProfile findProfile(const QString &folder) const;
 	void updateProfiles();

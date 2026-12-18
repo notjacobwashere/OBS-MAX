@@ -215,13 +215,15 @@ void VCamFilter::Thread()
 	while (!stopped()) {
 		if (os_atomic_load_bool(&active)) {
 			const uint64_t start = streamStart.load();
-			const uint64_t now = gettime_100ns();
-			Frame(start && now > start ? now - start : 0);
+			Frame(start && cur_time > start ? cur_time - start : 0);
 		}
-		cur_time += obs_interval;
+		// Pace the receiver at the rate negotiated with the application,
+		// even if the OBS producer is sending faster or slower frames.
+		const uint64_t interval = GetInterval() > 0 ? uint64_t(GetInterval()) : 10000000ULL / 30;
+		cur_time += interval;
 		const uint64_t now = gettime_100ns();
 		if (cur_time < now)
-			cur_time = now;
+			cur_time += ((now - cur_time + interval - 1) / interval) * interval;
 		sleepto_100ns(cur_time);
 	}
 }
@@ -327,7 +329,8 @@ void VCamFilter::Frame(uint64_t ts)
 			ShowDefaultFrame(ptr);
 		}
 
-		UnlockSampleData(ts, ts + obs_interval);
+		const uint64_t interval = GetInterval() > 0 ? uint64_t(GetInterval()) : 10000000ULL / 30;
+		UnlockSampleData(ts, ts + interval);
 	}
 }
 

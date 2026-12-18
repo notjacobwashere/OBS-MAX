@@ -92,6 +92,9 @@ def test_live(app, ffmpeg):
     saved = files(studio)
     s=wait_for(app, lambda x: all("1720 × 720 at 60" in p["video"] for p in x["panels"][:2]))
     assert all(p["active"] for p in s["panels"]), s
+    # MAX no longer has an Edit button. The native editor refreshes the
+    # externally saved profile when the user switches away and back.
+    edit(app,2,"ALL SCREEN","ALL SCREEN","Stage",(8304,1440))
     s=edit(app,1,"Main","Main","Stage",(3440,1440))
     assert s["outW"] == 1720 and s["outH"] == 720, s
     time.sleep(.35)

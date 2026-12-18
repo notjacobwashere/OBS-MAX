@@ -205,9 +205,10 @@ void nv12_do_scale(nv12_scale_t *s, uint8_t *dst, const uint8_t *src)
 void nv12_do_scale_fit(nv12_scale_t *s, uint8_t *dst, const uint8_t *src)
 {
 	const int sw = s->src_cx, sh = s->src_cy, dw = s->dst_cx, dh = s->dst_cy;
-	if (sw < 2 || sh < 2 || dw < 2 || dh < 2 || ((sw | sh | dw | dh) & 1))
+	if (sw < 2 || sh < 2 || dw < 2 || dh < 2 || sw > 16384 || sh > 16384 || dw > 16384 || dh > 16384 ||
+	    ((sw | sh | dw | dh) & 1))
 		return;
-	if (sw * dh == sh * dw) {
+	if (sw == dw && sh == dh) {
 		nv12_do_scale(s, dst, src);
 		return;
 	}
@@ -223,15 +224,22 @@ void nv12_do_scale_fit(nv12_scale_t *s, uint8_t *dst, const uint8_t *src)
 	const int left = ((dw - w) / 2) & ~1, top = ((dh - h) / 2) & ~1;
 	const bool packed = s->format == TARGET_FORMAT_YUY2;
 	const int plane = dw * dh;
-	if (packed) {
-		for (int i = 0; i < plane; ++i) {
-			dst[2 * i] = 16;
-			dst[2 * i + 1] = 128;
+	if (w != dw || h != dh) {
+		if (packed) {
+			for (int i = 0; i < plane; ++i) {
+				dst[2 * i] = 16;
+				dst[2 * i + 1] = 128;
+			}
+		} else {
+			memset(dst, 16, plane);
+			memset(dst + plane, 128, plane / 2);
 		}
-	} else {
-		memset(dst, 16, plane);
-		memset(dst + plane, 128, plane / 2);
 	}
+	/* Every row has the same horizontal mapping. Compute it once,
+	 * avoiding millions of integer divisions per second per receiver. */
+	uint16_t columns[16384];
+	for (int x = 0; x < w; ++x)
+		columns[x] = (uint16_t)(x * sw / w);
 	const uint8_t *chroma = src + sw * sh;
 	for (int y = 0; y < h; ++y) {
 		const uint8_t *line = src + (y * sh / h) * sw;
@@ -239,7 +247,7 @@ void nv12_do_scale_fit(nv12_scale_t *s, uint8_t *dst, const uint8_t *src)
 		const int row = (y + top) * dw + left;
 		const int half = ((y + top) / 2 * dw + left) / 2;
 		for (int x = 0; x < w; x += 2) {
-			const int a = x * sw / w, b = (x + 1) * sw / w;
+			const int a = columns[x], b = columns[x + 1];
 			const int off = a & ~1;
 			if (packed) {
 				uint8_t *out = dst + 2 * (row + x);

@@ -1209,14 +1209,14 @@ static void activate_source(obs_source_t *source)
 {
 	if (source->context.data && source->info.activate)
 		source->info.activate(source->context.data);
-	obs_source_dosignal(source, "source_activate", "activate");
+	obs_source_dosignal(source, NULL, "activate");
 }
 
 static void deactivate_source(obs_source_t *source)
 {
 	if (source->context.data && source->info.deactivate)
 		source->info.deactivate(source->context.data);
-	obs_source_dosignal(source, "source_deactivate", "deactivate");
+	obs_source_dosignal(source, NULL, "deactivate");
 }
 
 static void show_source(obs_source_t *source)
@@ -1249,6 +1249,20 @@ static void deactivate_tree(obs_source_t *parent, obs_source_t *child, void *par
 	UNUSED_PARAMETER(param);
 }
 
+static void activate_preview_tree(obs_source_t *parent, obs_source_t *child, void *param)
+{
+	os_atomic_inc_long(&child->preview_refs);
+	UNUSED_PARAMETER(parent);
+	UNUSED_PARAMETER(param);
+}
+
+static void deactivate_preview_tree(obs_source_t *parent, obs_source_t *child, void *param)
+{
+	os_atomic_dec_long(&child->preview_refs);
+	UNUSED_PARAMETER(parent);
+	UNUSED_PARAMETER(param);
+}
+
 static void show_tree(obs_source_t *parent, obs_source_t *child, void *param)
 {
 	os_atomic_inc_long(&child->show_refs);
@@ -1276,6 +1290,9 @@ void obs_source_activate(obs_source_t *source, enum view_type type)
 	if (type == MAIN_VIEW) {
 		os_atomic_inc_long(&source->activate_refs);
 		obs_source_enum_active_tree(source, activate_tree, NULL);
+	} else if (type == MAX_PREVIEW_VIEW) {
+		os_atomic_inc_long(&source->preview_refs);
+		obs_source_enum_active_tree(source, activate_preview_tree, NULL);
 	}
 }
 
@@ -1293,6 +1310,11 @@ void obs_source_deactivate(obs_source_t *source, enum view_type type)
 		if (os_atomic_load_long(&source->activate_refs) > 0) {
 			os_atomic_dec_long(&source->activate_refs);
 			obs_source_enum_active_tree(source, deactivate_tree, NULL);
+		}
+	} else if (type == MAX_PREVIEW_VIEW) {
+		if (os_atomic_load_long(&source->preview_refs) > 0) {
+			os_atomic_dec_long(&source->preview_refs);
+			obs_source_enum_active_tree(source, deactivate_preview_tree, NULL);
 		}
 	}
 }
@@ -1438,7 +1460,7 @@ void obs_source_video_tick(obs_source_t *source, float seconds)
 	}
 
 	/* call activate/deactivate if the reference changed */
-	now_active = !!source->activate_refs;
+	now_active = !!source->activate_refs || !!source->preview_refs;
 	if (now_active != source->active) {
 		if (now_active) {
 			activate_source(source);
@@ -1458,6 +1480,17 @@ void obs_source_video_tick(obs_source_t *source, float seconds)
 		}
 
 		source->active = now_active;
+	}
+
+	/* Program-only notifications keep the editor's audio controls tied to
+	 * its own active scenes even when another view is playing the source. */
+	const bool program_active = !!source->activate_refs;
+	if (source->program_active != program_active) {
+		const char *signal = program_active ? "source_activate" : "source_deactivate";
+		obs_source_dosignal(source, signal, NULL);
+		for (size_t i = source->filters.num; i > 0; i--)
+			obs_source_dosignal(source->filters.array[i - 1], signal, NULL);
+		source->program_active = program_active;
 	}
 
 	if (source->context.data && source->info.video_tick)
@@ -4751,7 +4784,8 @@ bool obs_source_add_active_child(obs_source_t *parent, obs_source_t *child)
 
 	for (int i = 0; i < parent->show_refs; i++) {
 		enum view_type type;
-		type = (i < parent->activate_refs) ? MAIN_VIEW : AUX_VIEW;
+		type = i < parent->activate_refs ? MAIN_VIEW :
+		       i - parent->activate_refs < parent->preview_refs ? MAX_PREVIEW_VIEW : AUX_VIEW;
 		obs_source_activate(child, type);
 	}
 
@@ -4767,7 +4801,8 @@ void obs_source_remove_active_child(obs_source_t *parent, obs_source_t *child)
 
 	for (int i = 0; i < parent->show_refs; i++) {
 		enum view_type type;
-		type = (i < parent->activate_refs) ? MAIN_VIEW : AUX_VIEW;
+		type = i < parent->activate_refs ? MAIN_VIEW :
+		       i - parent->activate_refs < parent->preview_refs ? MAX_PREVIEW_VIEW : AUX_VIEW;
 		obs_source_deactivate(child, type);
 	}
 }
@@ -4808,7 +4843,13 @@ void obs_source_load2(obs_source_t *source)
 
 bool obs_source_active(const obs_source_t *source)
 {
-	return obs_source_valid(source, "obs_source_active") ? source->activate_refs != 0 : false;
+	return obs_source_valid(source, "obs_source_active") ? source->activate_refs != 0 || source->preview_refs != 0 :
+							       false;
+}
+
+bool obs_source_program_active(const obs_source_t *source)
+{
+	return obs_source_valid(source, "obs_source_program_active") ? source->activate_refs != 0 : false;
 }
 
 bool obs_source_showing(const obs_source_t *source)

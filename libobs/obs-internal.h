@@ -276,6 +276,7 @@ enum view_type {
 	INVALID_VIEW,
 	MAIN_VIEW,
 	AUX_VIEW,
+	MAX_PREVIEW_VIEW,
 };
 
 struct obs_view {
@@ -336,6 +337,9 @@ struct obs_core_video_mix {
 	struct obs_view *view;
 	bool fit_single_source;
 	uint32_t profile_width, profile_height;
+	uint64_t fitted_next_frame;
+	uint64_t fitted_timestamps[NUM_TEXTURES];
+	int fitted_download_slot;
 
 	gs_stagesurf_t *active_copy_surfaces[NUM_TEXTURES][NUM_CHANNELS];
 	gs_stagesurf_t *copy_surfaces[NUM_TEXTURES][NUM_CHANNELS];
@@ -832,6 +836,8 @@ struct obs_source {
 
 	/* ensures activate/deactivate are only called once */
 	volatile long activate_refs;
+	/* A MAX preview runs source playback without activating program audio. */
+	volatile long preview_refs;
 
 	/* source is in the process of being destroyed */
 	volatile long destroying;
@@ -845,6 +851,7 @@ struct obs_source {
 	bool temp_removed;
 
 	bool active;
+	bool program_active;
 	bool showing;
 
 	/* used to temporarily disable sources if needed */

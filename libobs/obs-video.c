@@ -208,6 +208,54 @@ void obs_view_render_fitted(obs_view_t *view, uint32_t width, uint32_t height, u
 	obs_source_release(source);
 }
 
+void obs_view_render_fitted_preview(obs_view_t *view, uint32_t width, uint32_t height, uint32_t canvas_width,
+				    uint32_t canvas_height)
+{
+	if (!width || !height || !canvas_width || !canvas_height || !view)
+		return;
+
+	bool drawn = false;
+	/* Displays run on the graphics thread after the camera mixes. Never
+	 * wait on the mix mutex here while the graphics context is held. */
+	if (pthread_mutex_trylock(&obs->video.mixes_mutex) == 0) {
+		for (size_t i = 0; i < obs->video.mixes.num; i++) {
+			struct obs_core_video_mix *mix = obs->video.mixes.array[i];
+			if (mix->view != view || !mix->fit_single_source || !mix->texture_rendered ||
+			    mix->profile_width != canvas_width || mix->profile_height != canvas_height ||
+			    (uint64_t)mix->ovi.base_width * canvas_height !=
+				    (uint64_t)mix->ovi.base_height * canvas_width)
+				continue;
+			const enum gs_color_space display_space = gs_get_color_space();
+			if ((display_space != GS_CS_SRGB && display_space != GS_CS_SRGB_16F) ||
+			    (mix->render_space != GS_CS_SRGB && mix->render_space != GS_CS_SRGB_16F))
+				continue;
+
+			const double scale = fmin((double)width / canvas_width, (double)height / canvas_height);
+			const int w = (int)fmax(1.0, round(canvas_width * scale));
+			const int h = (int)fmax(1.0, round(canvas_height * scale));
+			gs_projection_push();
+			gs_viewport_push();
+			gs_set_viewport(((int)width - w) / 2, ((int)height - h) / 2, w, h);
+			gs_ortho(0.0f, (float)w, 0.0f, (float)h, -100.0f, 100.0f);
+			gs_effect_t *effect = obs_get_base_effect(OBS_EFFECT_DEFAULT);
+			gs_eparam_t *image = gs_effect_get_param_by_name(effect, "image");
+			gs_effect_set_texture_srgb(image, mix->render_texture);
+			const bool previous_srgb = gs_framebuffer_srgb_enabled();
+			gs_enable_framebuffer_srgb(true);
+			while (gs_effect_loop(effect, "Draw"))
+				gs_draw_sprite(mix->render_texture, 0, w, h);
+			gs_enable_framebuffer_srgb(previous_srgb);
+			gs_viewport_pop();
+			gs_projection_pop();
+			drawn = true;
+			break;
+		}
+		pthread_mutex_unlock(&obs->video.mixes_mutex);
+	}
+	if (!drawn)
+		obs_view_render_fitted(view, width, height, canvas_width, canvas_height);
+}
+
 static const char *render_main_texture_name = "render_main_texture";
 static inline void render_main_texture(struct obs_core_video_mix *video)
 {
@@ -897,7 +945,7 @@ static inline void video_sleep(struct obs_core_video *video, uint64_t *p_time, u
 		bool raw_active = video->raw_was_active;
 		bool gpu_active = video->gpu_was_active;
 
-		if (raw_active)
+		if (raw_active && !video->fit_single_source)
 			deque_push_back(&video->vframe_info_buffer, &vframe_info, sizeof(vframe_info));
 		if (gpu_active)
 			deque_push_back(&video->vframe_info_buffer_gpu, &vframe_info, sizeof(vframe_info));
@@ -958,19 +1006,85 @@ static inline void output_frame(struct obs_core_video_mix *video)
 		video->cur_texture = 0;
 }
 
+/* MAX cameras are real-time feeds. Render at their own requested rate, and
+ * skip missed intervals instead of queuing a burst of stale duplicate frames.
+ * DirectShow already repeats the most recent frame at its negotiated rate. */
+static void render_fitted_frame(struct obs_core_video_mix *video, uint64_t now)
+{
+	video->fitted_download_slot = -1;
+	if (!video->raw_was_active)
+		return;
+
+	const int previous = video->cur_texture == 0 ? NUM_TEXTURES - 1 : video->cur_texture - 1;
+	if (video->textures_copied[previous])
+		video->fitted_download_slot = previous;
+
+	const uint64_t interval = video_output_get_frame_time(video->video);
+	if (!interval || (video->fitted_next_frame && now < video->fitted_next_frame))
+		return;
+	if (!video->fitted_next_frame)
+		video->fitted_next_frame = now;
+	video->fitted_next_frame += ((now - video->fitted_next_frame) / interval + 1) * interval;
+
+	const int slot = video->cur_texture;
+	render_video(video, true, false, slot);
+	video->fitted_timestamps[slot] = now;
+	video->cur_texture = (slot + 1) % NUM_TEXTURES;
+}
+
+static void finish_fitted_frame(struct obs_core_video_mix *video)
+{
+	const int slot = video->fitted_download_slot;
+	if (slot < 0)
+		return;
+	struct video_data frame = {0};
+	gs_enter_context(obs->video.graphics);
+	const bool ready = download_frame(video, slot, &frame);
+	gs_leave_context();
+	video->textures_copied[slot] = false;
+	if (ready) {
+		frame.timestamp = video->fitted_timestamps[slot];
+		output_video_data(video, &frame, 1);
+	}
+}
+
 static inline void output_frames(void)
 {
 	pthread_mutex_lock(&obs->video.mixes_mutex);
 	for (size_t i = 0, num = obs->video.mixes.num; i < num; i++) {
 		struct obs_core_video_mix *mix = obs->video.mixes.array[i];
 		if (mix->view) {
-			output_frame(mix);
+			if (!mix->fit_single_source)
+				output_frame(mix);
 		} else {
 			obs->video.mixes.array[i] = NULL;
 			obs_free_video_mix(mix);
 			da_erase(obs->video.mixes, i);
 			i--;
 			num--;
+		}
+	}
+	/* Submit all fitted-camera rendering before mapping any of their
+	 * readback surfaces. This avoids serializing each camera's GPU work. */
+	bool has_fitted = false;
+	for (size_t i = 0; i < obs->video.mixes.num; ++i)
+		if (obs->video.mixes.array[i]->fit_single_source) {
+			has_fitted = true;
+			break;
+		}
+	if (has_fitted) {
+		gs_enter_context(obs->video.graphics);
+		for (size_t i = 0; i < obs->video.mixes.num; ++i) {
+			struct obs_core_video_mix *mix = obs->video.mixes.array[i];
+			if (mix->fit_single_source)
+				render_fitted_frame(mix, obs->video.video_time);
+		}
+		gs_flush();
+		gs_leave_context();
+		for (size_t i = 0; i < obs->video.mixes.num; ++i) {
+			struct obs_core_video_mix *mix = obs->video.mixes.array[i];
+			if (mix->fit_single_source)
+				finish_fitted_frame(mix);
 		}
 	}
 	pthread_mutex_unlock(&obs->video.mixes_mutex);
@@ -989,6 +1103,8 @@ static void clear_base_frame_data(struct obs_core_video_mix *video)
 static void clear_raw_frame_data(struct obs_core_video_mix *video)
 {
 	memset(video->textures_copied, 0, sizeof(video->textures_copied));
+	video->fitted_next_frame = 0;
+	video->fitted_download_slot = -1;
 	deque_free(&video->vframe_info_buffer);
 }
 

@@ -1,4 +1,4 @@
-# OBS MAX Beta 1 for Windows
+# OBS MAX Beta 2 for Windows
 
 OBS MAX is an independently modified edition of OBS Studio 33.0.3, based on upstream commit `f2aa9ce69caa7239ef26660b5889de4f53d9880e`. This folder contains the application sources, OBS submodules, launch code and integration tests. See [the user guide](frontend/max/START%20HERE.txt) for the controls, and [COPYING](COPYING) and [AUTHORS](AUTHORS) for the project license and credits. Third-party libraries retain their own licenses.
 

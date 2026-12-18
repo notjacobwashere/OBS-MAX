@@ -989,6 +989,9 @@ EXPORT bool obs_weak_object_references_object(obs_weak_object_t *weak, obs_objec
  */
 EXPORT obs_view_t *obs_view_create(void);
 
+/** Creates a video-only preview that activates playback in its sources. */
+EXPORT obs_view_t *obs_view_create_preview(void);
+
 /** Destroys this view context */
 EXPORT void obs_view_destroy(obs_view_t *view);
 
@@ -1013,6 +1016,10 @@ EXPORT video_t *obs_view_add_fitted(obs_view_t *view, struct obs_video_info *ovi
 /** Draw channel zero as it would appear on another OBS profile's canvas. */
 EXPORT void obs_view_render_fitted(obs_view_t *view, uint32_t width, uint32_t height, uint32_t canvas_width,
 				   uint32_t canvas_height);
+
+/** Draw a preview, reusing its current camera's rendered texture when suitable. */
+EXPORT void obs_view_render_fitted_preview(obs_view_t *view, uint32_t width, uint32_t height, uint32_t canvas_width,
+					   uint32_t canvas_height);
 
 /** Removes a view from the main render loop */
 EXPORT void obs_view_remove(obs_view_t *view);
@@ -1262,6 +1269,9 @@ EXPORT void obs_source_enum_full_tree(obs_source_t *source, obs_source_enum_proc
 
 /** Returns true if active, false if not */
 EXPORT bool obs_source_active(const obs_source_t *source);
+
+/** Whether a source is active in a regular OBS output, excluding MAX previews. */
+EXPORT bool obs_source_program_active(const obs_source_t *source);
 
 /**
  * Returns true if currently displayed somewhere (active or not), false if not

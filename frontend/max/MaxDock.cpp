@@ -31,6 +31,7 @@
 #include <QPushButton>
 #include <QSaveFile>
 #include <QScrollArea>
+#include <QSet>
 #include <QStyle>
 #include <QTimer>
 
@@ -124,7 +125,7 @@ Dock::Dock(OBSBasic *owner) : QDockWidget("OBS MAX", owner), main(owner), librar
 	mark->setAlignment(Qt::AlignCenter);
 	mark->setFixedSize(26, 30);
 	mark->setAccessibleName("OBS MAX");
-	mark->setToolTip("OBS MAX Beta 1");
+	mark->setToolTip("OBS MAX Beta 2");
 	mark->setPixmap(QIcon(":/res/images/obs.png").pixmap(QSize(26, 26), devicePixelRatioF()));
 	header->addWidget(mark, 0, Qt::AlignVCenter);
 	auto *create = new QPushButton("+ New Preview");
@@ -195,6 +196,10 @@ Dock::Dock(OBSBasic *owner) : QDockWidget("OBS MAX", owner), main(owner), librar
 	scroll->setWidgetResizable(true);
 	scroll->setFrameShape(QFrame::NoFrame);
 	scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	// Reserve the same width even if the cards just barely fit vertically.
+	// Otherwise the scrollbar changes the card aspect-ratio heights, which
+	// can make it disappear and immediately repeat the resize cycle.
+	scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
 	auto *cards = new QWidget();
 	cards->setObjectName("maxCards");
 	grid = new QGridLayout(cards);
@@ -289,6 +294,27 @@ void Dock::initialize()
 	obs_frontend_add_event_callback(onEvent, this);
 	healthTimer->start(1000);
 	persist();
+	// An explicit command-line request is useful when restarting a live
+	// installation. Normal and Windows sign-in launches start on standby.
+	QSet<int> startCameras;
+	const QString prefix = "--max-start-camera=";
+	for (const auto &argument : QCoreApplication::arguments()) {
+		if (!argument.startsWith(prefix))
+			continue;
+		bool valid = false;
+		const int number = argument.mid(prefix.size()).toInt(&valid);
+		if (valid && number > 0 && number <= cameraCount)
+			startCameras.insert(number);
+	}
+	if (ownsCameras && !startCameras.isEmpty()) {
+		QTimer::singleShot(0, this, [this, startCameras] {
+			if (!ready || unloading || !ownsCameras)
+				return;
+			for (auto *panel : panels)
+				if (startCameras.contains(panel->setup.cameraNumber) && panel->available && !panel->live())
+					panel->toggleCamera();
+		});
+	}
 #ifdef OBS_MAX_TESTS
 	enableSmokeTest(*this);
 #endif
@@ -808,11 +834,13 @@ void Dock::relayout()
 	scroll->setVisible(!panels.isEmpty());
 	if (panels.isEmpty())
 		return;
-	const int width = scroll->viewport()->width();
-	const int count = std::clamp((width + 8) / 312, 1, int(panels.size()));
+	const auto margins = grid->contentsMargins();
+	const int width = std::max(1, scroll->viewport()->width() - margins.left() - margins.right());
+	const int spacing = grid->horizontalSpacing();
+	const int count = std::clamp((width + spacing) / (304 + spacing), 1, int(panels.size()));
 	const int previous = columns;
 	columns = count;
-	const int previewWidth = (width + 8) / count - 30;
+	const int previewWidth = std::max(1, (width - spacing * (count - 1)) / count - 22);
 	for (int i = 0; i < panels.size(); ++i) {
 		auto *panel = panels[i];
 		if (previous != count) {
@@ -826,8 +854,13 @@ void Dock::relayout()
 
 bool Dock::eventFilter(QObject *object, QEvent *event)
 {
-	if (ready && object == scroll->viewport() && event->type() == QEvent::Resize)
-		relayout();
+	if (ready && object == scroll->viewport() && event->type() == QEvent::Resize && !layoutPending) {
+		layoutPending = true;
+		QTimer::singleShot(0, this, [this] {
+			layoutPending = false;
+			relayout();
+		});
+	}
 	return QDockWidget::eventFilter(object, event);
 }
 

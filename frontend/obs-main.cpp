@@ -1035,6 +1035,9 @@ int main(int argc, char *argv[])
 				"--startrecording: Automatically start recording.\n"
 				"--startreplaybuffer: Start replay buffer.\n"
 				"--startvirtualcam: Start virtual camera (if available).\n\n"
+#ifdef _WIN32
+				"--max-start-camera=<number>: Start an assigned OBS MAX camera. Repeat for several cameras.\n\n"
+#endif
 				"--collection <string>: Use specific scene collection."
 				"\n"
 				"--profile <string>: Use specific profile.\n"

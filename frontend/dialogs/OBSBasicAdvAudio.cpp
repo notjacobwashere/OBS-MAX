@@ -49,7 +49,7 @@ bool OBSBasicAdvAudio::EnumSources(void *param, obs_source_t *source)
 	uint32_t flags = obs_source_get_output_flags(source);
 
 	if ((flags & OBS_SOURCE_AUDIO) != 0 &&
-	    (dialog->showInactive || (obs_source_active(source) && obs_source_audio_active(source)))) {
+	    (dialog->showInactive || (obs_source_program_active(source) && obs_source_audio_active(source)))) {
 		dialog->AddAudioSource(source);
 	}
 
@@ -172,7 +172,7 @@ void OBSBasicAdvAudio::SetShowInactive(bool show)
 
 		for (size_t i = 0; i < controls.size(); i++) {
 			const auto source = controls[i]->GetSource();
-			if (!(obs_source_active(source) && obs_source_audio_active(source))) {
+			if (!(obs_source_program_active(source) && obs_source_audio_active(source))) {
 				delete controls[i];
 				controls.erase(controls.begin() + i);
 				i--;

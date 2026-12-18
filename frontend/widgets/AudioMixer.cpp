@@ -60,7 +60,7 @@ bool isPinnedInMixer(obs_source_t *source)
 
 bool isSourceAudioActive(obs_source_t *source)
 {
-	bool active = obs_source_active(source) && obs_source_audio_active(source);
+	bool active = obs_source_program_active(source) && obs_source_audio_active(source);
 
 	return active;
 }

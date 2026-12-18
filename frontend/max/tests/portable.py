@@ -111,7 +111,7 @@ def run(args):
         time.sleep(1.5)
         assert (cfg/"obs-max.json").exists()
         assert len(registered()-pre)==12
-        assert "OBS MAX Beta 1" in title,title
+        assert "OBS MAX Beta 2" in title,title
         doc = json.loads((cfg/"obs-max.json").read_text(encoding="utf8"))
         assert doc["version"] == 3 and len(doc["previews"]) == 1 and "profiles" not in doc
         assert doc["cameraCount"]==3 and doc["keepListed"] is True

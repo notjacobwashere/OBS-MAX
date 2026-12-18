@@ -759,7 +759,7 @@ void VolumeControl::processMixerState()
 
 	bool unassigned = isSourceUnassigned(source);
 
-	bool isActive = obs_source_active(source) && obs_source_audio_active(source);
+	bool isActive = obs_source_program_active(source) && obs_source_audio_active(source);
 
 	mixerStatus().set(VolumeControl::MixerStatus::Active, isActive);
 	mixerStatus().set(VolumeControl::MixerStatus::Unassigned, unassigned);

@@ -34,16 +34,26 @@ bool obs_view_init(struct obs_view *view, enum view_type type)
 	return true;
 }
 
-obs_view_t *obs_view_create(void)
+static obs_view_t *create_view(enum view_type type)
 {
 	struct obs_view *view = bzalloc(sizeof(struct obs_view));
 
-	if (!obs_view_init(view, AUX_VIEW)) {
+	if (!obs_view_init(view, type)) {
 		bfree(view);
 		view = NULL;
 	}
 
 	return view;
+}
+
+obs_view_t *obs_view_create(void)
+{
+	return create_view(AUX_VIEW);
+}
+
+obs_view_t *obs_view_create_preview(void)
+{
+	return create_view(MAX_PREVIEW_VIEW);
 }
 
 void obs_view_free(struct obs_view *view)
@@ -102,6 +112,11 @@ void obs_view_set_source(obs_view_t *view, uint32_t channel, obs_source_t *sourc
 	pthread_mutex_lock(&view->channels_mutex);
 	source = obs_source_get_ref(source);
 	prev_source = view->channels[channel];
+	if (source == prev_source) {
+		pthread_mutex_unlock(&view->channels_mutex);
+		obs_source_release(source);
+		return;
+	}
 	view->channels[channel] = source;
 
 	pthread_mutex_unlock(&view->channels_mutex);

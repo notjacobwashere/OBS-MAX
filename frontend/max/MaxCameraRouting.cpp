@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "MaxDock.hpp"
 #include "MaxPanel.hpp"
+#include "MaxStartup.hpp"
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFormLayout>
@@ -11,6 +13,7 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSettings>
 #include <QSpinBox>
 #include <QTableWidget>
 #include <QToolButton>
@@ -31,6 +34,7 @@ QString listHelp()
 {
 	return "If the camera list in Discord is out of date, press Ctrl+R in Discord. Voice may briefly reconnect.";
 }
+
 } // namespace
 
 VirtualCamera *Dock::cameraAt(int number) const
@@ -221,6 +225,17 @@ void Dock::cameraSettings()
 	dialog.setMinimumWidth(465);
 	auto *layout = new QVBoxLayout(&dialog);
 	layout->setSpacing(12);
+	QSettings startup(QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"),
+			  QSettings::Registry64Format);
+	const auto previousStartup = startup.value(Startup::valueName);
+	const bool wasEnabled = previousStartup.isValid();
+	const auto command = Startup::command(QCoreApplication::applicationDirPath(), QCoreApplication::arguments());
+	auto *startWithWindows = new QCheckBox("Start OBS MAX when I sign in to Windows");
+	startWithWindows->setObjectName("maxStartWithWindows");
+	startWithWindows->setChecked(wasEnabled);
+	layout->addWidget(startWithWindows);
+	if (wasEnabled && previousStartup.toString().compare(command, Qt::CaseInsensitive) != 0)
+		layout->addWidget(note("Windows is set to start another copy of MAX. Turn this off and save before enabling it for this copy."));
 	auto *heading = new QLabel("Virtual cameras");
 	heading->setStyleSheet("font-weight: 600; font-size: 17px;");
 	layout->addWidget(heading);
@@ -300,7 +315,15 @@ void Dock::cameraSettings()
 	connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
 	connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
 		const bool changed = cameraCount != count->value();
+		const bool startupChanged = wasEnabled != startWithWindows->isChecked();
 		QString error;
+		if (startupChanged)
+			error = Startup::validate(startWithWindows->isChecked(), command);
+		if (!error.isEmpty()) {
+			warning->setText(error);
+			warning->show();
+			return;
+		}
 		if (!setCameraCount(count->value(), error)) {
 			warning->setText(error);
 			warning->show();
@@ -310,6 +333,11 @@ void Dock::cameraSettings()
 		if (changed)
 			showMessage(listHelp());
 		persist();
+		if (startupChanged && !Startup::save(startup, previousStartup, startWithWindows->isChecked(), command)) {
+			warning->setText("Camera settings were saved. Windows startup could not be updated. Close and reopen OBS MAX Settings to check it.");
+			warning->show();
+			return;
+		}
 		dialog.accept();
 	});
 	update();

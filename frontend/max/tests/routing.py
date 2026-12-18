@@ -2,6 +2,7 @@
 import json
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from runtime import RED, BLUE, GREEN, camera_label, capture, check_color, collect, devices, registered, validate_devices, write_json
 
@@ -102,11 +103,23 @@ def test_routing(app, ffmpeg):
     print("PASS prevented removal of live camera and canceled live swap without changing feeds",flush=True)
     with ExitStack() as stack:
         readers=[stack.enter_context(capture(ffmpeg,camera_label(n),110)) for n in (1,2,3)]
-        time.sleep(1.1)
+        # Wait for the first actual frame from every client before swapping.
+        # FFmpeg's DirectShow startup can take several seconds under load.
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            tasks = [pool.submit(reader.stdout.read, 16 * 10 * 3) for reader in readers]
+            try:
+                initial = [task.result(timeout=20) for task in tasks]
+            except Exception:
+                for reader in readers:
+                    reader.kill()
+                raise
+        for frame, prior in zip(initial, (RED, BLUE, GREEN)):
+            assert len(frame) == 16 * 10 * 3
+            index = (16 * 5 + 8) * 3
+            check_color(tuple(frame[index:index + 3]), prior)
         verify(app.send("route",0,slot=2,confirm=True),[2,1,3,0],live=(1,2,3))
-        for client,prior,after in zip(readers,(RED,BLUE,GREEN),(BLUE,RED,GREEN)):
-            samples=collect(client,110)
-            check_color(samples[0],prior)
+        for client,after in zip(readers,(BLUE,RED,GREEN)):
+            samples=collect(client,109)
             check_color(samples[-1],after)
     print("PASS three simultaneous DirectShow clients kept the same IDs and received correct video through a live swap",flush=True)
     verify(app.send("route",3,slot=2,confirm=True),[0,1,3,2],live=(1,2,3))
